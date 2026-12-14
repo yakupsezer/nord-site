@@ -2,12 +2,12 @@
 
 ## Product intent & audience
 
-- Website includes a public contact form that sends notifications to a Google Chat webhook; notification config stored in a database table, referenced by name from server code.
-- Project uses a database service with auto-provided server-function secrets (connection URL, public anon key, full-access service key, two newer key sets, verification set) plus a GitHub secret for mirroring code to a second repository.
+- Website includes a public contact form whose server function delivers notifications to a Google Chat webhook.
+- User receives clear, structured security/status reports in tables and bullet lists; values plain-language explanations of technical findings.
 
 ## Brand personality & voice
 
-- User receives clear, structured security/status reports in tables and bullet lists; values plain-language explanations of technical findings.
+- Prefers precise "what changed / what was not changed" summaries; appreciates practical test instructions.
 
 ## Visual design & UX direction
 
@@ -15,14 +15,17 @@
 
 ## Decisions, constraints & rationale
 
-- All secrets kept out of source code; code references secrets by name only. Full-access key is server-side only; public key on published pages is intentional (visitor-level access).
-- Google Chat webhook URL stored in database (not visitor-reachable). Old webhook token replaced ~9 Oct 2026, but old link's deletion in Google Chat was never confirmed; current link/token still appears in chat history.
-- Database secret store is empty; database tables record no timestamps for secret saves.
-- Secret last-updated dates are not retrievable via available lookups (names only); GitHub secret not visible from the app side.
+- All secrets kept out of source code; code references secrets by name only.
+- Contact form server function now reads the webhook from the server secret `GOOGLE_CHAT_WEBHOOK_URL` (deployed). No fallback to the old database entry. The database entry is retained for now (not deleted, pending user decision).
+- Delivery-failure logging is limited to the Chat HTTP status code only; the webhook URL/token, Chat response body, connection-error details, and unexpected-error details are never logged (they could contain the URL).
+- Missing secret → visitor sees a "could not send" error; attempt recorded as failed.
+- Public/anon key on published pages is intentional (visitor-level access); full-access key is server-side only.
+- Database secret store was previously empty; database tables record no timestamps for secret saves. Secret last-updated dates are not retrievable via available lookups; GitHub secret not visible from the app side.
 
 ## Open questions & assumptions
 
-- Chat history before ~9 Oct 2026 (earlier sessions, including initial contact-form/Google Chat setup) was not visible; any credentials pasted then are unknown.
+- Chat history before ~9 Oct 2026 was not visible; credentials pasted then are unknown.
 - Has the old Google Chat webhook been deleted/revoked on the Google side?
-- Rotation of the current Google Chat webhook recommended since it appears in chat history — pending user decision.
-- GitHub mirror secret's last-update status unverified.
+- Rotation of the current webhook was recommended since it appeared in chat history — superseded by migration to the server secret, but old-credential status still unconfirmed.
+- Real end-to-end Chat delivery not yet confirmed (no live form submission was sent during the change).
+- Database webhook entry deletion is deferred until user confirms the new path works.
