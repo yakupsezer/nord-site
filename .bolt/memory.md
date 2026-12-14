@@ -16,16 +16,16 @@
 ## Decisions, constraints & rationale
 
 - All secrets kept out of source code; code references secrets by name only.
-- Contact form server function now reads the webhook from the server secret `GOOGLE_CHAT_WEBHOOK_URL` (deployed). No fallback to the old database entry. The database entry is retained for now (not deleted, pending user decision).
-- Delivery-failure logging is limited to the Chat HTTP status code only; the webhook URL/token, Chat response body, connection-error details, and unexpected-error details are never logged (they could contain the URL).
+- Contact form server function reads the webhook solely from the server secret `GOOGLE_CHAT_WEBHOOK_URL` (deployed, live-tested successfully). No fallback to any other source.
+- Old database entry holding the previous webhook has been deleted; its value was never printed. Settings table is now empty; submission log table retained untouched.
+- Site was not republished for this change (user requested no publish).
+- Delivery-failure logging is limited to the Chat HTTP status code only; webhook URL/token, Chat response body, connection-error details, and unexpected-error details are never logged (they could contain the URL).
 - Missing secret → visitor sees a "could not send" error; attempt recorded as failed.
 - Public/anon key on published pages is intentional (visitor-level access); full-access key is server-side only.
-- Database secret store was previously empty; database tables record no timestamps for secret saves. Secret last-updated dates are not retrievable via available lookups; GitHub secret not visible from the app side.
+- Database secret store previously used for the webhook; tables record no timestamps for secret saves, so secret last-updated dates are not retrievable via available lookups.
 
 ## Open questions & assumptions
 
 - Chat history before ~9 Oct 2026 was not visible; credentials pasted then are unknown.
-- Has the old Google Chat webhook been deleted/revoked on the Google side?
-- Rotation of the current webhook was recommended since it appeared in chat history — superseded by migration to the server secret, but old-credential status still unconfirmed.
-- Real end-to-end Chat delivery not yet confirmed (no live form submission was sent during the change).
-- Database webhook entry deletion is deferred until user confirms the new path works.
+- Has the old Google Chat webhook been deleted/revoked on the Google side? Deletion of the database entry does not revoke it; user was advised to remove it in Google Chat if it still exists.
+- Real end-to-end delivery is now confirmed via a live test through the new server secret.
