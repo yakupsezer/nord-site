@@ -108,13 +108,9 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Too many requests" }, 429);
     }
 
-    const { data: setting, error: settingError } = await supabase
-      .from("app_settings")
-      .select("value")
-      .eq("key", "google_chat_webhook")
-      .maybeSingle();
-    if (settingError || !setting?.value) {
-      console.error("webhook setting missing", settingError);
+    const webhookUrl = Deno.env.get("GOOGLE_CHAT_WEBHOOK_URL");
+    if (!webhookUrl) {
+      console.error("GOOGLE_CHAT_WEBHOOK_URL is not set");
       await log("failed", "no_webhook");
       return json({ error: "Delivery failed" }, 502);
     }
@@ -127,14 +123,23 @@ Deno.serve(async (req: Request) => {
       `*Telefon:* ${phone || "-"}\n` +
       `*E-posta:* ${email}`;
 
-    const response = await fetch(setting.value, {
-      method: "POST",
-      headers: { "Content-Type": "application/json; charset=UTF-8" },
-      body: JSON.stringify({ text }),
-    });
+    // Fetch errors can embed the request URL, so never log the caught error itself.
+    let response: Response;
+    try {
+      response = await fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=UTF-8" },
+        body: JSON.stringify({ text }),
+      });
+    } catch {
+      console.error("Google Chat webhook request failed: network error");
+      await log("failed", "chat_network");
+      return json({ error: "Delivery failed" }, 502);
+    }
 
     if (!response.ok) {
-      console.error("Google Chat webhook failed", response.status, await response.text());
+      await response.body?.cancel();
+      console.error("Google Chat webhook failed with status", response.status);
       await log("failed", `chat_${response.status}`);
       return json({ error: "Delivery failed" }, 502);
     }
@@ -142,7 +147,7 @@ Deno.serve(async (req: Request) => {
     await log("delivered");
     return json({ success: true });
   } catch (err) {
-    console.error("contact-webhook error", err);
+    console.error("contact-webhook error", err instanceof Error ? err.name : "unknown");
     return json({ error: "Unexpected error" }, 500);
   }
 });
